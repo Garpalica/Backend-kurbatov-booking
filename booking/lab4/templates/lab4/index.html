@@ -7,18 +7,35 @@
     <title>Привет мир</title>
 </head>
 <body>
-<form id="login-form">
-    <input type="text" id="username" name="username" placeholder="Логин">
-    <input type="password" id="password" name="password" placeholder="Пароль">
-    <button type="submit">Войти</button>
-</form>
+<body>
 
-    <h1>Список комнат</h1>
+    <h1>Управление комнатами</h1>
+    <div id="login-section">
+        <h2>Вход в систему</h2>
+        <div>
+            <input type="text" id="login-username" placeholder="Логин">
+            <input type="password" id="login-password" placeholder="Пароль">
+            <button id="login-btn">Войти</button>
+        </div>
+        <p id="login-error" class="error"></p>
+    </div>
 
+    <div id="auth-section" style="display: none;">
+        <button id="logout-btn" onclick="location.reload()">Выйти</button>
+
+        <h2>Создать комнату</h2>
+        <div>
+            <input type="text" id="room-name" placeholder="Название комнаты">
+            <input type="number" id="room-capacity" placeholder="Вместимость">
+            <button id="create-room-btn">Создать</button>
+        </div>
+        <p id="create-error" class="error"></p>
+    </div>
+
+    <h2>Список комнат</h2>
     <div id="rooms-container">
         <p>Загрузка комнат</p>
     </div>
-
 <script src="{% static 'lab4/js/script.js' %}"></script>
 
 </body>

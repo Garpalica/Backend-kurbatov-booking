@@ -51,7 +51,7 @@ class LoginUserMiddleware:
             payload = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])
             return payload['user_id']
         except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
-            raise ValidationError('Неверный или просроченный токен', field='auth')
+            raise ValidationError('Пользователь не авторизован (Неверный или просроченный токен)', field='auth')
 
     @staticmethod
     def get_auth_data(request):
