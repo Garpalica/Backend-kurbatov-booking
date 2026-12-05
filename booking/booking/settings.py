@@ -151,3 +151,10 @@ CACHES = {
         "LOCATION": "local-attempts-caches",
     }
 }
+
+
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+
+CSRF_COOKIE_HTTPONLY = False
+CSRF_COOKIE_SAMESITE = 'Lax'

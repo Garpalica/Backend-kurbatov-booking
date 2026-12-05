@@ -80,7 +80,7 @@ def health(request):
     return JsonResponse({'status': 'ok'}, status=200)
 
 
-@csrf_exempt
+
 def rooms(request, id=None):
     user = request.user
 
@@ -186,7 +186,7 @@ def rooms(request, id=None):
         return HttpResponse(status=204)
 
 
-@csrf_exempt
+
 def bookings(request, room_id):
     if room_id <= 0:
         return JsonResponse({'error': 'Поле room_id должно быть целым числом > 0', 'field': 'room_id' },status=400)

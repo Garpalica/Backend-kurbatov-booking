@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import os
 
-from django.contrib.auth import authenticate
+from django.contrib.auth import authenticate, login, logout
 from django.core.cache import cache
 from django.http.response import JsonResponse
 from django.shortcuts import render
@@ -71,6 +71,9 @@ class LoginUserBearer(View):
             return JsonResponse({'error': 'Пользователь не зарегистрирован', 'field': 'auth'}, status=401)
 
         cache.delete(ip_client)
+
+        login(request, user)
+
         token = create_token(user)
 
         return JsonResponse({
@@ -78,3 +81,7 @@ class LoginUserBearer(View):
             'access_token': token
         }, status=200)
 
+class LogoutUser(View):
+    def post(self, request):
+        logout(request)
+        return JsonResponse({'message': 'Выход выполнен'}, status=200)

@@ -17,6 +17,10 @@ class LoginUserMiddleware:
     def __call__(self, request):
         allow_urls = ['/auth/me/']
         allow_method = {'POST', 'DELETE', 'PATCH'}
+
+        if request.user.is_authenticated:
+            return self.get_response(request)
+
         user = None
         if request.path in allow_urls or (request.path.startswith('/db/api/') and request.method in allow_method):
             try:

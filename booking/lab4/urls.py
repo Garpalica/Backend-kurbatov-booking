@@ -4,4 +4,5 @@ from lab4 import views
 
 urlpatterns = [
     path('', views.index, name='home'),
+    
 ]
