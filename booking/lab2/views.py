@@ -1,5 +1,7 @@
 from email import message
 from gc import get_objects
+import httpx
+from django.conf import settings
 
 
 from django.db.models import Q, Avg
@@ -224,7 +226,6 @@ def bookings(request, room_id):
 
         try:
             with transaction.atomic():
-
                 room = Rooms.objects.select_for_update().get(pk=room_id)
 
                 conflict = room.bookings.filter(
@@ -232,7 +233,27 @@ def bookings(request, room_id):
                 ).exists()
 
                 if conflict:
-                    return JsonResponse({'error': 'На это время комната уже забронирована','field': 'start_datetime'}, status=409)
+                    return JsonResponse(
+                        {'error': 'На это время комната уже забронирована', 'field': 'start_datetime'},
+                        status=409,
+                    )
+
+                try:
+                    notify_resp = httpx.post(
+                        f"{settings.SECOND_SERVICE_URL}/notify",
+                        json={
+                            'room_id': room_id,
+                            'start_datetime': start_time.isoformat(),
+                            'end_datetime': end_time.isoformat(),
+                        },
+                        timeout=3.0,
+                    )
+                    notify_resp.raise_for_status()
+                except httpx.HTTPError:
+                    return JsonResponse(
+                        {'error': 'Сервис уведомлений временно недоступен'},
+                        status=503,
+                    )
 
                 new_booking = Bookings.objects.create(
                     start_datetime=start_time,

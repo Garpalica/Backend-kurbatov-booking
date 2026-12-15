@@ -152,6 +152,7 @@ CACHES = {
     }
 }
 
+SECOND_SERVICE_URL = os.getenv('SECOND_SERVICE_URL', 'http://notifier:8001')
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
