@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main, lab-5]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: booking_db
+          POSTGRES_USER: booking
+          POSTGRES_PASSWORD: test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U booking -d booking_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      SECRET_KEY: test-secret-key-for-ci
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DB_NAME: booking_db
+      DB_USER: booking
+      DB_PASSWORD: test_password
+      DB_HOST: localhost
+      DB_PORT: 5432
+      TIME_ALIVE: "60"
+      SECOND_SERVICE_URL: http://localhost:8001
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        working-directory: booking
+        run: pip install -r requirements.txt
+
+      - name: Run API tests
+        working-directory: booking
+        run: python manage.py test lab2
+
+      - name: Build Docker images
+        working-directory: booking
+        run: |
+          docker build -t booking-backend .
+          docker build -t booking-notifier ./lab5/notifier
