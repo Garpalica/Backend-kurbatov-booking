@@ -1,6 +1,8 @@
 from email import message
 from gc import get_objects
+import os
 import httpx
+import redis
 from django.conf import settings
 
 
@@ -26,6 +28,30 @@ from .validations import (
     is_valid_fields_patch, is_valid_field_bookings, get_json
 )
 
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+STATS_CACHE_KEY = "rooms:stats"
+EVENTS_QUEUE = "room_events"
+
+
+def get_redis():
+    return redis.Redis.from_url(REDIS_URL, decode_responses=True)
+
+
+def invalidate_stats_cache():
+    try:
+        get_redis().delete(STATS_CACHE_KEY)
+    except Exception:
+        pass
+
+
+def publish_event(action, payload):
+    try:
+        event = {"action": action, "data": payload}
+        get_redis().lpush(EVENTS_QUEUE, json.dumps(event, default=str))
+    except Exception:
+        pass
+
+
 def patch_room(new_room, data):
     if 'name' in data:
         if Rooms.objects.filter(name=data['name']).exclude(pk=new_room.pk).exists():
@@ -36,6 +62,7 @@ def patch_room(new_room, data):
     if 'is_booked' in data:
         new_room.is_booked = data['is_booked']
     new_room.save()
+
 
 def parsing_query_param(request):
     limit_param = request.GET.get('limit', 10)
@@ -77,10 +104,8 @@ def parsing_query_param(request):
     return clear_param
 
 
-
 def health(request):
     return JsonResponse({'status': 'ok'}, status=200)
-
 
 
 def rooms(request, id=None):
@@ -148,6 +173,8 @@ def rooms(request, id=None):
             'is_booked': new_room.is_booked,
             'owner': new_room.owner.username
         }
+        invalidate_stats_cache()
+        publish_event('room_created', res)
         return JsonResponse(res,status=201)
     elif request.method == "PATCH" and id is not None:
         try:
@@ -173,6 +200,8 @@ def rooms(request, id=None):
             'is_booked': new_room.is_booked,
             'owner': new_room.owner.username
         }
+        invalidate_stats_cache()
+        publish_event('room_updated', res)
         return JsonResponse(res,status=200)
     elif request.method == "DELETE" and id is not None:
         if not (Rooms.objects.filter(pk=id).exists()):
@@ -185,8 +214,9 @@ def rooms(request, id=None):
             return JsonResponse({'error': "Комнату нельзя удалить, так как на нее есть запланированные встречи", 'field': 'bd'}, status=409)
         except DatabaseError:
             return JsonResponse({'error': "Произошла неизвестная ошибка на стороне bd", 'field': 'bd'}, status=500)
+        invalidate_stats_cache()
+        publish_event('room_deleted', {'id': id})
         return HttpResponse(status=204)
-
 
 
 def bookings(request, room_id):
@@ -263,12 +293,15 @@ def bookings(request, room_id):
 
                 room.is_booked = 1
                 room.save()
-            return JsonResponse({
+            payload = {
                 'id': new_booking.id,
                 'start_datetime': start_time,
                 'end_datetime': end_time,
                 'room_id': room_id
-            }, status=201)
+            }
+            invalidate_stats_cache()
+            publish_event('booking_created', payload)
+            return JsonResponse(payload, status=201)
 
         except Rooms.DoesNotExist:
             return JsonResponse({'error': f'Комнаты с таким id: {room_id} не существует', 'field': 'room_id'},status=400)
@@ -277,18 +310,29 @@ def bookings(request, room_id):
 
 
 def stats(request):
+    try:
+        r = get_redis()
+        cached = r.get(STATS_CACHE_KEY)
+        if cached is not None:
+            response = JsonResponse(json.loads(cached), status=200)
+            response['X-Cache'] = 'HIT'
+            return response
+    except Exception:
+        r = None
+
     res = {
         'Количество комнат': Rooms.objects.count(),
         'Средняя вместимость комнат': Rooms.objects.aggregate(avg=Avg('capacity'))['avg'],
         'Общая вместимость всех комнат': Rooms.objects.aggregate(sum=Sum('capacity'))['sum'],
         'Количество броней на каждую комнату': list(Bookings.objects.values('room_id').annotate(count=Count('id')))
     }
-    return JsonResponse(res, status=200)
 
+    if r is not None:
+        try:
+            r.set(STATS_CACHE_KEY, json.dumps(res), ex=60)
+        except Exception:
+            pass
 
-
-
-
-
-
-
+    response = JsonResponse(res, status=200)
+    response['X-Cache'] = 'MISS'
+    return response

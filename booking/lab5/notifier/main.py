@@ -1,5 +1,36 @@
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
+import os
+import threading
+import time
+import redis
+
+REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379/0")
+
+
+def consume_room_events():
+    while True:
+        try:
+            client = redis.Redis.from_url(
+                REDIS_URL,
+                decode_responses=True,
+                socket_timeout=10,
+                socket_connect_timeout=5,
+            )
+            print(f"[notifier] Listening Redis queue 'room_events' at {REDIS_URL}", flush=True)
+            while True:
+                item = client.brpop("room_events", timeout=5)
+                if item:
+                    _, raw = item
+                    event = json.loads(raw)
+                    print(f"[notifier] Event received: {event}", flush=True)
+        except Exception as e:
+            print(f"[notifier] Redis error: {e}. Retrying in 3s...", flush=True)
+            time.sleep(3)
+
+
+threading.Thread(target=consume_room_events, daemon=True).start()
 
 
 class Handler(BaseHTTPRequestHandler):

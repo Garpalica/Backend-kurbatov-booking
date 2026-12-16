@@ -154,6 +154,11 @@ CACHES = {
 
 SECOND_SERVICE_URL = os.getenv('SECOND_SERVICE_URL', 'http://notifier:8001')
 
+CSRF_TRUSTED_ORIGINS = [
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+]
+
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 

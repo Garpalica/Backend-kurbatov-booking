@@ -17,6 +17,11 @@ services:
   notifier:
     build: ./lab5/notifier
     restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      - redis
+
 
 
   backend:
@@ -28,12 +33,15 @@ services:
       DB_HOST: db
       DB_PORT: 5432
       SECOND_SERVICE_URL: http://notifier:8001
+      REDIS_URL: redis://redis:6379/0
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
       notifier:
+        condition: service_started
+      redis:
         condition: service_started
 
   nginx:
@@ -45,6 +53,11 @@ services:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       - backend
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
 
 volumes:
   db_data:

@@ -23,6 +23,10 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
 
     env:
       SECRET_KEY: test-secret-key-for-ci
@@ -35,6 +39,7 @@ jobs:
       DB_PORT: 5432
       TIME_ALIVE: "60"
       SECOND_SERVICE_URL: http://localhost:8001
+      REDIS_URL: redis://localhost:6379/0
 
     steps:
       - uses: actions/checkout@v4
